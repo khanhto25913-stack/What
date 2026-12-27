@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="vi" data-theme="light"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Động cơ ô tô hoạt động thế nào</title>
+<meta name="claude:search" content="Mô hình 3D chuyển động của động cơ ô tô: I4 xăng, I4 diesel, V8 và boxer. Người xem xoay, xem bốn kỳ nạp, nén, nổ, xả với gió và lửa, đổi tốc độ. Car engine four-stroke interactive explainer.">
+<style>
+:root{--bg:#f5f4ef;--ink:#191a1d;--mut:#72747b;--gl:rgba(255,255,255,.66);--ln:rgba(20,22,30,.1);color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#101218;--ink:#f1f2f5;--mut:#9a9fac;--gl:rgba(32,35,45,.64);--ln:rgba(255,255,255,.11);color-scheme:dark}}
+:root[data-theme=dark]{--bg:#101218;--ink:#f1f2f5;--mut:#9a9fac;--gl:rgba(32,35,45,.64);--ln:rgba(255,255,255,.11);color-scheme:dark}
+*{box-sizing:border-box;margin:0}html,body{height:100%}
+body{background:var(--bg);color:var(--ink);font:13px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;overflow:hidden;position:relative;transition:background .4s}
+canvas{position:absolute;left:0;top:0;touch-action:none;cursor:grab}
+.g{background:var(--gl);border:1px solid var(--ln);border-radius:22px;backdrop-filter:blur(20px) saturate(180%);-webkit-backdrop-filter:blur(20px) saturate(180%);box-shadow:0 10px 32px rgba(20,22,40,.1)}
+button{font:inherit;color:var(--mut);border:0;background:none;padding:8px 13px;border-radius:18px;cursor:pointer;white-space:nowrap;touch-action:manipulation;transition:transform .1s ease-out,background .25s}
+button:active{transform:scale(.96)}button.on{background:var(--ink);color:var(--bg)}
+.bar{display:flex;padding:4px;overflow-x:auto;max-width:100%}
+header{position:absolute;left:16px;top:14px;pointer-events:none}h1{font-size:16px;letter-spacing:-.02em}header p{color:var(--mut)}
+#top{position:absolute;right:16px;top:12px;display:flex;gap:8px;justify-content:flex-end;max-width:calc(100% - 32px)}
+#bottom{position:absolute;left:16px;right:16px;bottom:14px;display:flex;gap:10px;align-items:flex-end;justify-content:space-between;pointer-events:none}#bottom>*{pointer-events:auto}
+#card{width:330px;padding:14px 16px}#card h2{font-size:15px}#card p{color:var(--mut)}
+#ctl{width:250px;padding:12px 16px}#ctl div{display:flex;gap:8px;align-items:center}
+input[type=number]{font:inherit;width:64px;margin-left:auto;padding:4px 8px;border-radius:9px;border:1px solid var(--ln);background:var(--bg);color:var(--ink);text-align:right}
+input[type=range]{width:100%;height:30px;accent-color:#2f6df6}
+@media(max-width:900px){header p{display:none}header{left:12px}#top{top:44px;left:10px;right:10px;justify-content:center;max-width:none}#bottom{left:10px;right:10px;bottom:8px;flex-direction:column;align-items:stretch}#card,#ctl{width:auto}#bottom>nav{align-self:center}#card p{font-size:12px}#ctl{padding:6px 14px}}
+#card{flex:1;max-width:420px}#ctl{flex:none}
+@media(max-width:900px){#card{max-width:none;padding:8px 14px}#card h2{display:none}}
+</style></head><body>
+<header><h1>Động cơ ô tô hoạt động thế nào</h1><p>Kéo để xoay, cuộn hoặc chụm để phóng to.</p></header>
+<div id="top"><nav class="g bar" id="types"></nav><div class="g bar"><button id="bDark">Tối</button><button id="bSnd">Âm thanh</button></div></div>
+<div id="bottom"><section class="g" id="card" aria-live="polite"><h2 id="t"></h2><p id="d"></p></section>
+<section class="g" id="ctl"><div><label for="num">Vòng tua (vòng/phút)</label><input id="num" type="number" inputmode="numeric" min="600" max="20000" value="900"></div><input id="rng" type="range" aria-label="Vòng tua" min="600" max="20000" step="100" value="900"><div><button id="play">Tạm dừng</button><button id="f1">Mức F1: 15.000</button><small>Chiếu chậm 50 lần</small></div></section></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const $=id=>document.getElementById(id),V=(x,y,z)=>new THREE.Vector3(x,y,z),mod=(a,n)=>(a%n+n)%n,D=Math.PI/180;
+const I4=[[0,0,0,0],[1,180,0,540],[2,180,0,180],[3,0,0,360]];/* [z, pin, bank, fire TDC] độ */
+const E={
+'I4 xăng':{c:I4,d:'Bốn xi lanh thẳng hàng, thứ tự nổ 1-3-4-2. Gọn và rẻ, phổ biến trên xe con. Bugi đánh lửa đốt hỗn hợp xăng và khí.'},
+'I4 diesel':{c:I4,diesel:1,d:'Không có bugi. Nén không khí rất mạnh cho nóng lên rồi phun dầu vào, dầu tự cháy. Mô-men lớn, tiết kiệm.'},
+'V8':{c:[[0,0,-45,675],[0,0,45,45],[1,90,-45,585],[1,90,45,315],[2,270,-45,405],[2,270,45,135],[3,180,-45,495],[3,180,45,225]],d:'Hai dãy 4 xi lanh tạo góc chữ V 90°, cứ 90° trục khuỷu có một lần nổ nên khoẻ và đều.'},
+'Boxer':{c:[[0,90,90,0],[.4,270,-90,360],[1.6,270,90,180],[2,90,-90,540]],d:'Xi lanh nằm ngang đối nhau, hai pít-tông đối diện cùng ra cùng vào nên triệt rung tốt, trọng tâm thấp.'}};
+let type='I4 xăng',theta=0,rpm=900,run=true,build=()=>{},osc,vol,snd=false;
+function text(){$('t').textContent=type;$('d').textContent=E[type].d}
+const mark=(id,i)=>[...$(id).children].forEach((b,j)=>b.classList.toggle('on',i==j));
+Object.keys(E).forEach((n,i)=>{const b=document.createElement('button');b.textContent=n;b.onclick=()=>{type=n;mark('types',i);build();text()};$('types').append(b)});
+const setRun=v=>{run=v;$('play').textContent=v?'Tạm dừng':'Chạy'};setRun(run);$('play').onclick=()=>setRun(!run);
+const speed=v=>{rpm=Math.min(20000,Math.max(600,v));$('rng').value=rpm};
+$('rng').oninput=e=>{speed(+e.target.value);$('num').value=rpm};$('num').oninput=e=>{const v=+e.target.value;if(v>=600&&v<=20000)speed(v)};$('num').onchange=e=>{speed(+e.target.value||900);e.target.value=rpm};
+$('f1').onclick=()=>{speed(15000);$('num').value=rpm;setRun(true)};
+$('bDark').onclick=e=>{const r=document.documentElement,on=r.dataset.theme!=='dark';r.dataset.theme=on?'dark':'light';e.target.textContent=on?'Sáng':'Tối'};
+$('bSnd').onclick=e=>{if(!osc){const a=new (window.AudioContext||window.webkitAudioContext)();osc=a.createOscillator();osc.type='sawtooth';const f=a.createBiquadFilter();f.frequency.value=900;vol=a.createGain();vol.gain.value=0;osc.connect(f).connect(vol).connect(a.destination);osc.start()}
+ osc.context.resume();snd=!snd;e.target.textContent=snd?'Tắt tiếng':'Âm thanh'};
+mark('types',0);text();
+if(!window.THREE)$('d').textContent='Không tải được thư viện 3D. Hãy kiểm tra mạng rồi tải lại.';else{
+const sc=new THREE.Scene(),cam=new THREE.PerspectiveCamera(28,1,.1,200),rn=new THREE.WebGLRenderer({antialias:true,alpha:true});
+rn.setPixelRatio(Math.min(devicePixelRatio,2));document.body.prepend(rn.domElement);
+sc.add(new THREE.HemisphereLight(0xffffff,0xb5b0a8,.85));const sun=new THREE.DirectionalLight(0xffffff,.45);sun.position.set(6,9,5);sc.add(sun);
+const mat=(c,o={})=>new THREE.MeshStandardMaterial({color:c,roughness:.55,metalness:.18,...o});
+const clay=mat(0xebe9e3),mid=mat(0xb4b9c3),dk=mat(0x535c6e),glass=mat(0xdfe6f2,{transparent:true,opacity:.28,side:THREE.DoubleSide,depthWrite:false}),line=new THREE.LineBasicMaterial({color:0x424958,transparent:true,opacity:.55});
+const add=(p,g,m,x=0,y=0,z=0)=>{const o=new THREE.Mesh(g,m);o.position.set(x,y,z);o.add(new THREE.LineSegments(new THREE.EdgesGeometry(g,28),line));p.add(o);return o};
+const cyl=(r,h,n=32)=>new THREE.CylinderGeometry(r,r,h,n);
+const canvasTex=(w,h,draw)=>{const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'));return new THREE.CanvasTexture(c)};
+const dot=canvasTex(64,64,x=>{const g=x.createRadialGradient(32,32,0,32,32,32);g.addColorStop(0,'#fff');g.addColorStop(.4,'rgba(255,255,255,.55)');g.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=g;x.fillRect(0,0,64,64)});
+const puff=(p,c,s)=>{const o=new THREE.Sprite(new THREE.SpriteMaterial({map:dot,color:c,transparent:true,depthWrite:false}));o.scale.set(s,s,s);p.add(o);return o};
+/* dải gió: ống mờ có vệt sáng trôi dọc theo đường cong */
+const streak=c=>{const t=canvasTex(256,8,x=>{const g=x.createLinearGradient(0,0,256,0);g.addColorStop(0,'rgba(255,255,255,0)');g.addColorStop(.75,'rgba(255,255,255,1)');g.addColorStop(.8,'rgba(255,255,255,0)');x.fillStyle=g;x.fillRect(0,0,256,8)});t.wrapS=THREE.RepeatWrapping;t.repeat.x=2;return new THREE.MeshBasicMaterial({color:c,map:t,transparent:true,opacity:.32,depthWrite:false})};
+const wind=streak(0x3f86ff),heat=streak(0xff6a26),R=.42,L=1.5,GAP=1.5;
+const root=new THREE.Group();sc.add(root);let cyls=[],spin,fan,len,flows=[],haze;
+build=()=>{root.traverse(o=>o.geometry&&o.geometry.dispose());root.clear();cyls=[];flows=[];const e=E[type];len=Math.max(...e.c.map(c=>c[0]))*GAP;const z0=-len/2;
+ spin=new THREE.Group();root.add(spin);add(spin,cyl(.16,len+1.8),mid).rotation.x=Math.PI/2;
+ const fw=add(spin,cyl(.9,.2,48),dk,0,0,z0-.95);fw.rotation.x=Math.PI/2;
+ const red=mat(0xff453a);[-1,1].forEach(q=>{for(let i=0;i<6;i++){const a=i*Math.PI/3;add(spin,new THREE.BoxGeometry(.12,.6,.04),i?clay:red,-Math.sin(a)*.5,Math.cos(a)*.5,z0-.95+q*.13).rotation.z=a}});
+ e.c.forEach(([zi,pin,bank,fire],i)=>{const z=z0+zi*GAP+(e.c.length>4?(bank>0?.2:-.2):0),a=pin*D,px=Math.sin(a)*R,py=Math.cos(a)*R;
+  [-.3,.3].forEach(o=>{const w=add(spin,new THREE.BoxGeometry(.26,R+.5,.12),dk,px*.35,py*.35,z+o);w.rotation.z=-a});add(spin,cyl(.12,.6),clay,px,py,z).rotation.x=Math.PI/2;
+  const g=new THREE.Group();g.rotation.z=-bank*D;g.position.z=z;root.add(g);
+  const shell=(r,t0,tl,m)=>add(g,new THREE.CylinderGeometry(r,r,1.55,40,1,true,t0,tl),m,0,1.95,0);
+  shell(.6,0,6.283,glass);
+  [1.2,2.7].forEach(y=>add(g,new THREE.TorusGeometry(.62,.045,8,40),mid,0,y,0).rotation.x=Math.PI/2);
+  add(g,cyl(.66,.16),clay,0,2.82,0);
+  const piston=new THREE.Group();g.add(piston);add(piston,cyl(.55,.46),clay);[.08,.16].forEach(y=>add(piston,new THREE.TorusGeometry(.555,.018,6,40),dk,0,y,0).rotation.x=Math.PI/2);
+  const rod=add(g,new THREE.BoxGeometry(.17,L,.13),mid);
+  const valve=x=>{const v=new THREE.Group();v.position.x=x;g.add(v);add(v,cyl(.18,.07,20),dk);add(v,cyl(.045,.75,10),mid,0,.4,0);return v};
+  const vin=valve(-.25),vex=valve(.25);
+  add(g,cyl(.07,.4,10),e.diesel?dk:clay,0,3.05,0);
+  const cur=(s,m)=>{const c=new THREE.CatmullRomCurve3([V(s*.25,2.75,0),V(s*.5,3.45,0),V(s*1.25,3.6,0),V(s*2,3.35,0)]);if(s<0)c.points.reverse();add(g,new THREE.TubeGeometry(c,24,.15,10),glass);const fm=m.clone();fm.opacity=1;g.add(new THREE.Mesh(new THREE.TubeGeometry(c,24,.12,8),fm));return g.children[g.children.length-1]};
+  const inF=cur(-1,wind),exF=cur(1,heat);
+  const fire_=[0,1,2,3,4].map(j=>puff(g,[0xfff0a0,0xffb020,0xff6a10,0xff4a08,0xffd050][j],.6));
+  const spark=puff(g,e.diesel?0xc98a20:0x6fd0ff,.5);
+  const io=[-1,1].map(q=>Array.from({length:16},()=>puff(g,q<0?0x2a8cff:0xff6a1f,.3)));
+  cyls.push({io,q:[0,0],piston,rod,vin,vex,inF,exF,fire_,spark,fire,bank:bank*D,pin:a,px,py})});
+ fan=new THREE.Group();fan.position.set(0,0,len/2+1.3);root.add(fan);add(fan,cyl(.25,.3),dk).rotation.x=Math.PI/2;
+ for(let i=0;i<7;i++){const h=new THREE.Group();h.rotation.z=i*6.283/7;fan.add(h);add(h,new THREE.BoxGeometry(.34,.85,.05),mid,0,.6,0).rotation.y=.5}
+ add(fan,new THREE.TorusGeometry(1.08,.08,10,64),clay);const tip=mat(0xff453a);
+ for(let i=0;i<7;i++){const a=i*6.283/7;add(fan,new THREE.SphereGeometry(i?.07:.17,16,10),i?dk:tip,-Math.sin(a)*1.08,Math.cos(a)*1.08,.06)}
+ for(let i=0;i<16;i++){const a=i/16*6.283,x=Math.cos(a),y=Math.sin(a),f=len/2;
+  const c=new THREE.CatmullRomCurve3([V(x*2.6,y*2.2,f+5),V(x*.8,y*.8,f+1.9),V(x*1.2,y*1.1,f+.8),V(x*2.3,y*1.7+1,0),V(x*2.8,y*2+1.2,-f-3)]);
+  flows.push(c);root.add(new THREE.Mesh(new THREE.TubeGeometry(c,64,.008+(i%3)*.006,5),wind))}
+ const hg=new THREE.BufferGeometry();hg.setAttribute('position',new THREE.BufferAttribute(new Float32Array(960*3),3));
+ haze=new THREE.Points(hg,new THREE.PointsMaterial({color:0x4f93ff,map:dot,size:.75,transparent:true,opacity:.13,depthWrite:false}));haze.frustumCulled=false;root.add(haze)};
+build();
+const ptr=new Map,el=rn.domElement;let yaw=.95,pitch=.22,vy=0,dist=14,d=14,pinch=0;const clamp=x=>Math.min(32,Math.max(8,x));
+el.onpointerdown=e=>{el.setPointerCapture(e.pointerId);ptr.set(e.pointerId,[e.clientX,e.clientY]);vy=0};
+el.onpointerup=el.onpointercancel=e=>{ptr.delete(e.pointerId);pinch=0};
+el.onpointermove=e=>{const o=ptr.get(e.pointerId);if(!o)return;ptr.set(e.pointerId,[e.clientX,e.clientY]);
+ if(ptr.size>1){const[a,b]=[...ptr.values()],l=Math.hypot(a[0]-b[0],a[1]-b[1]);if(pinch)dist=clamp(dist*pinch/l);pinch=l;vy=0}
+ else{vy=-(e.clientX-o[0])*.007;yaw+=vy;pitch=Math.min(1.2,Math.max(-.5,pitch+(e.clientY-o[1])*.005))}};
+el.addEventListener('wheel',e=>{e.preventDefault();dist=clamp(dist*Math.exp(e.deltaY*.001))},{passive:false});
+const fit=()=>{const a=$('top').getBoundingClientRect().bottom,h=Math.max(160,$('bottom').getBoundingClientRect().top-a);el.style.top=a+'px';rn.setSize(innerWidth,h);cam.aspect=innerWidth/h;cam.updateProjectionMatrix()};
+addEventListener('resize',fit);new ResizeObserver(fit).observe($('bottom'));fit();
+let last=0,T=0;
+rn.setAnimationLoop(ms=>{const dt=Math.min(.05,(ms-last)/1000);last=ms;const deg=run?rpm/50*6*dt:0;if(run)T+=dt;theta+=deg;
+ theta=mod(theta,720);
+ spin.rotation.z=-theta*D;fan.rotation.z-=run?dt*(1.5+rpm/2000):0;
+ if(run){wind.map.offset.x-=dt*.7;heat.map.offset.x-=dt*1.1}
+  const hp=haze.geometry.attributes.position;for(let i=0;i<960;i++){const u=(i/960*16%1+T*.28)%1,v=flows[i%16].getPointAt(u),w=i*2.4;hp.setXYZ(i,v.x+Math.sin(w+T*2)*.22,v.y+Math.sin(w*1.7+T*3+u*9)*.28,v.z+Math.cos(w)*.22)}hp.needsUpdate=true;
+ cyls.forEach(c=>{const al=theta*D+c.pin-c.bank,s=R*Math.cos(al)+Math.sqrt(L*L-(R*Math.sin(al))**2),p=mod(theta-c.fire,720),st=Math.floor(p/180),u=(p%180)/180;
+  c.piston.position.y=s;
+  const px=Math.sin(theta*D+c.pin)*R,py=Math.cos(theta*D+c.pin)*R,cb=Math.cos(c.bank),sb=Math.sin(c.bank),lx=px*cb-py*sb,ly=px*sb+py*cb;
+  c.rod.position.set(lx/2,(ly+s)/2,0);c.rod.rotation.z=Math.atan2(lx,s-ly);
+  const lift=Math.sin(u*Math.PI)*.22;c.vin.position.y=2.72-(st==2?lift:0);c.vex.position.y=2.72-(st==1?lift:0);
+  [c.inF,c.exF].forEach((m,h)=>{c.q[h]=Math.max(st==(h?1:2)?1:.25,c.q[h]-dt*1.6);m.material.opacity=c.q[h];
+   c.io[h].forEach((o,j)=>{const v=(j/16+T*(h?1.3:1))%1,t=h?v:1-v,w=j*2.4;o.position.set((h?1:-1)*(2+t*1.7),3.35-t*(h?-.5:.5)+Math.sin(w)*t*.45,Math.cos(w)*t*.45);o.scale.setScalar(.22+t*(h?.75:.35));
+    o.material.color.set(h?0xff6a1f:0x2a8cff);if(h&&t>.5)o.material.color.lerp(new THREE.Color(0x8b8f99),(t-.5)*2);o.material.opacity=(c.q[h]-.25)/.75*(1-t*.75)})});
+  const top=2.7,low=s+.25,burn=st==0?1-u*.75:0;
+  c.fire_.forEach((f,j)=>{f.visible=burn>0;const w=Math.sin(T*23+j*2.1);f.position.set(Math.sin(j*2.5+T*9)*.25,low+(top-low)*(.2+j*.15),Math.cos(j*1.7+T*7)*.25);f.scale.setScalar((.55+w*.14)*(.5+burn));f.material.opacity=burn});
+  const ig=p>705||p<25;c.spark.visible=ig;c.spark.position.set(0,2.6,0);c.spark.scale.setScalar(.6+Math.random()*.4)});
+ if(vol){vol.gain.setTargetAtTime(snd&&run?.12:0,osc.context.currentTime,.1);osc.frequency.setTargetAtTime(rpm/30,osc.context.currentTime,.1)}
+ if(!ptr.size){yaw+=vy;vy*=Math.exp(-dt*5)}d+=(dist-d)*(1-Math.exp(-dt*9));
+ const z=d*Math.max(1,1.3/cam.aspect),ty=type=='Boxer'?.2:1.3;
+ cam.position.set(z*Math.sin(yaw)*Math.cos(pitch),ty+z*Math.sin(pitch),z*Math.cos(yaw)*Math.cos(pitch));cam.lookAt(0,ty,0);rn.render(sc,cam)});
+}
+</script></body></html>
